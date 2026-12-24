@@ -1,16 +1,45 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  Award,
+  BarChart3,
+  BookOpen,
+  Briefcase,
+  Check,
+  ClipboardCheck,
+  Eye,
+  GraduationCap,
+  Heart,
+  Lock,
+  MessageCircle,
+  Pencil,
+  Trash2,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { SW } from "@/components/icons";
 import type { CatalogKind } from "@/lib/types";
 
-const tabs: { id: CatalogKind; label: string }[] = [
-  { id: "careers", label: "Métiers" },
-  { id: "formations", label: "Formations" },
-  { id: "scholarships", label: "Bourses" },
-  { id: "guides", label: "Conseils" },
-  { id: "mentors", label: "Marraines" },
+const tabs: { id: CatalogKind; label: string; icon: LucideIcon }[] = [
+  { id: "careers", label: "Métiers", icon: Briefcase },
+  { id: "formations", label: "Formations", icon: GraduationCap },
+  { id: "scholarships", label: "Bourses", icon: Award },
+  { id: "guides", label: "Conseils", icon: BookOpen },
+  { id: "mentors", label: "Marraines", icon: Users },
 ];
+
+function viewHref(kind: CatalogKind, id: string) {
+  if (kind === "careers") return `/metiers/${id}`;
+  if (kind === "formations") return `/formations/${id}`;
+  if (kind === "guides") return `/conseils/${id}`;
+  if (kind === "mentors") return `/mentorat/${id}`;
+  return "/formations";
+}
 
 export default function AdminPage() {
   const { catalog, history, favorites, messages, saveCatalogEdit, deleteCatalogItem } = useApp();
@@ -46,69 +75,101 @@ export default function AdminPage() {
     setPendingDelete(null);
   }
 
+  const kpis: { label: string; value: React.ReactNode; icon: LucideIcon; small?: boolean }[] = [
+    { label: "Tests terminés", value: history.length, icon: ClipboardCheck },
+    { label: "Métiers enregistrés", value: favorites.filter((item) => item.kind === "career").length, icon: Heart },
+    { label: "Messages mentorat", value: messages.filter((item) => item.author === "user").length, icon: MessageCircle },
+    { label: "Bourses actives", value: catalog.scholarships.length, icon: Award },
+    { label: "Profils fréquents", value: topProfiles.join(", ") || "—", icon: BarChart3, small: true },
+  ];
+
   return (
-    <div className="page stack">
-      <p className="badge">Espace équipe</p>
+    <div className="page stack admin-page">
+      <p className="badge admin-badge"><Lock size={13} strokeWidth={SW} aria-hidden="true" />Espace équipe</p>
       <h1>Tableau de bord MaVoie</h1>
       <p className="lede">Les fiches et les statistiques de cet appareil sont enregistrées dans le navigateur.</p>
 
       <div className="kpi-grid">
-        <div className="card kpi"><span className="muted">Tests terminés</span><strong>{history.length}</strong></div>
-        <div className="card kpi"><span className="muted">Métiers enregistrés</span><strong>{favorites.filter((item) => item.kind === "career").length}</strong></div>
-        <div className="card kpi"><span className="muted">Messages mentorat</span><strong>{messages.filter((item) => item.author === "user").length}</strong></div>
-        <div className="card kpi"><span className="muted">Bourses actives</span><strong>{catalog.scholarships.length}</strong></div>
-        <div className="card kpi">
-          <span className="muted">Profils fréquents</span>
-          <strong style={{ fontSize: "1rem" }}>{topProfiles.join(", ") || "—"}</strong>
-        </div>
+        {kpis.map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <div className="card kpi" key={kpi.label}>
+              <span className="icon-tile icon-tile-sm"><Icon size={18} strokeWidth={SW} aria-hidden="true" /></span>
+              <span className="muted small">{kpi.label}</span>
+              <strong style={kpi.small ? { fontSize: "1rem" } : undefined}>{kpi.value}</strong>
+            </div>
+          );
+        })}
       </div>
 
-      <div className="row">
-        {tabs.map((item) => (
-          <button key={item.id} className={tab === item.id ? "btn" : "btn-secondary"} type="button" onClick={() => setTab(item.id)}>
-            {item.label}
-          </button>
+      <div className="row admin-tabs" role="tablist" aria-label="Types de fiches">
+        {tabs.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button key={item.id} role="tab" aria-selected={tab === item.id} className={tab === item.id ? "btn" : "btn-secondary"} type="button" onClick={() => setTab(item.id)}>
+              <Icon size={16} strokeWidth={SW} aria-hidden="true" />
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="card admin-list">
+        <div className="admin-list-head">
+          <span>Fiche</span>
+          <span>Actions</span>
+        </div>
+        {rows.map((row) => (
+          <div className="admin-row" key={row.id}>
+            <span className="admin-row-title">{row.title}</span>
+            <span className="admin-actions">
+              <Link className="icon-btn" href={viewHref(tab, row.id)} aria-label={`Voir : ${row.title}`} title="Voir">
+                <Eye size={18} strokeWidth={SW} aria-hidden="true" />
+              </Link>
+              <button
+                className="icon-btn"
+                type="button"
+                aria-label={`Modifier : ${row.title}`}
+                title="Modifier"
+                onClick={() => {
+                  const item = (catalog[tab] as Record<string, unknown>[]).find((entry) => entry.id === row.id);
+                  setEditing({
+                    id: row.id,
+                    title: String(item?.title ?? item?.name ?? item?.displayName ?? ""),
+                    summary: String(item?.summary ?? item?.bio ?? item?.audience ?? ""),
+                  });
+                }}
+              >
+                <Pencil size={18} strokeWidth={SW} aria-hidden="true" />
+              </button>
+              <button
+                className="icon-btn icon-btn-danger"
+                type="button"
+                aria-label={`Supprimer : ${row.title}`}
+                title="Supprimer"
+                onClick={() => setPendingDelete({ kind: tab, id: row.id, title: row.title })}
+              >
+                <Trash2 size={18} strokeWidth={SW} aria-hidden="true" />
+              </button>
+            </span>
+          </div>
         ))}
       </div>
 
-      <div className="table-wrap card">
-        <table>
-          <thead>
-            <tr><th>Fiche</th><th>Actions</th></tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>{row.title}</td>
-                <td className="row">
-                  <button
-                    className="btn-secondary"
-                    type="button"
-                    onClick={() => {
-                      const item = (catalog[tab] as Record<string, unknown>[]).find((entry) => entry.id === row.id);
-                      setEditing({
-                        id: row.id,
-                        title: String(item?.title ?? item?.name ?? item?.displayName ?? ""),
-                        summary: String(item?.summary ?? item?.bio ?? item?.audience ?? ""),
-                      });
-                    }}
-                  >
-                    Modifier
-                  </button>
-                  <button className="btn-ghost" type="button" onClick={() => setPendingDelete({ kind: tab, id: row.id, title: row.title })}>
-                    Supprimer
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Link className="btn-ghost back-link" href="/">
+        <ArrowLeft size={16} strokeWidth={SW} aria-hidden="true" />
+        Retour à l’application
+      </Link>
 
       {editing && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="edit-title">
           <section className="modal stack">
-            <h2 id="edit-title">Modifier la fiche</h2>
+            <div className="sheet-head">
+              <h2 id="edit-title" className="card-title" style={{ margin: 0 }}><Pencil size={18} strokeWidth={SW} aria-hidden="true" /><span>Modifier la fiche</span></h2>
+              <button className="icon-btn" type="button" onClick={() => setEditing(null)} aria-label="Fermer" title="Fermer">
+                <X size={18} strokeWidth={SW} aria-hidden="true" />
+              </button>
+            </div>
             <div className="field">
               <label htmlFor="admin-title">Titre</label>
               <input id="admin-title" value={editing.title} onChange={(event) => setEditing({ ...editing, title: event.target.value })} />
@@ -118,7 +179,7 @@ export default function AdminPage() {
               <textarea id="admin-summary" value={editing.summary} onChange={(event) => setEditing({ ...editing, summary: event.target.value })} />
             </div>
             <div className="row">
-              <button className="btn" type="button" onClick={save}>Enregistrer</button>
+              <button className="btn" type="button" onClick={save}><Check size={18} strokeWidth={SW} aria-hidden="true" />Enregistrer</button>
               <button className="btn-secondary" type="button" onClick={() => setEditing(null)}>Annuler</button>
             </div>
           </section>
@@ -128,10 +189,10 @@ export default function AdminPage() {
       {pendingDelete && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-title">
           <div className="modal stack">
-            <h2 id="delete-title">Supprimer cette fiche ?</h2>
+            <h2 id="delete-title" className="card-title"><Trash2 size={18} strokeWidth={SW} aria-hidden="true" /><span>Supprimer cette fiche ?</span></h2>
             <p>« {pendingDelete.title} » ne sera plus visible dans l’application.</p>
             <div className="row">
-              <button className="btn" type="button" onClick={confirmDelete}>Confirmer la suppression</button>
+              <button className="btn" type="button" onClick={confirmDelete}><Trash2 size={18} strokeWidth={SW} aria-hidden="true" />Confirmer la suppression</button>
               <button className="btn-secondary" type="button" onClick={() => setPendingDelete(null)}>Annuler</button>
             </div>
           </div>

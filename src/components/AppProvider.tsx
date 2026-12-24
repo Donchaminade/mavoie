@@ -30,6 +30,7 @@ type AppState = {
   toggleFavorite: (kind: Favorite["kind"], itemId: string) => void;
   saveGoal: (title: string) => void;
   toggleGoal: (id: string) => void;
+  deleteGoal: (id: string) => void;
   toggleReminder: (eventId: string) => void;
   saveResult: (result: QuizResult) => void;
   acceptCharter: () => void;
@@ -105,6 +106,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       },
       toggleGoal: (id) => {
         const next = goals.map((goal) => (goal.id === id ? { ...goal, done: !goal.done } : goal));
+        setGoals(next);
+        writeStore("goals", next);
+      },
+      deleteGoal: (id) => {
+        const next = goals.filter((goal) => goal.id !== id);
         setGoals(next);
         writeStore("goals", next);
       },

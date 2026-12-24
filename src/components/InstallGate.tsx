@@ -2,6 +2,17 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  Download,
+  Lock,
+  MonitorDown,
+  PlusSquare,
+  Share,
+  Smartphone,
+  type LucideIcon,
+} from "lucide-react";
+import { SW } from "@/components/icons";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -20,6 +31,17 @@ function isIosSafari(): boolean {
   const webkit = /WebKit/.test(ua);
   const criOS = /CriOS|FxiOS|EdgiOS/.test(ua);
   return iOS && webkit && !criOS;
+}
+
+function Step({ index, icon: Icon, children }: { index: number; icon: LucideIcon; children: React.ReactNode }) {
+  return (
+    <div className="step">
+      <span className="step-num" aria-hidden="true">
+        <Icon size={18} strokeWidth={SW} />
+      </span>
+      <p><span className="step-index">{index}.</span> {children}</p>
+    </div>
+  );
 }
 
 export function InstallGate({ children }: { children: React.ReactNode }) {
@@ -101,6 +123,9 @@ export function InstallGate({ children }: { children: React.ReactNode }) {
           <span className="brand-mark" aria-hidden="true">M</span>
           MaVoie
         </div>
+        <div className="gate-icon" aria-hidden="true">
+          <Smartphone size={24} strokeWidth={SW} />
+        </div>
         <h1 id="gate-title">Installe MaVoie pour continuer</h1>
         <p className="lede">
           MaVoie s’utilise comme une application installée. Cela permet de retrouver ton parcours, tes talents et tes fiches même avec peu de réseau.
@@ -109,6 +134,7 @@ export function InstallGate({ children }: { children: React.ReactNode }) {
         {platform === "prompt" && (
           <div className="stack" style={{ marginTop: 20 }}>
             <button className="btn" type="button" onClick={installNow} disabled={installing}>
+              <Download size={18} strokeWidth={SW} aria-hidden="true" />
               Installer MaVoie maintenant
             </button>
             <p className="small muted">L’installation ouvre l’application depuis ton écran d’accueil.</p>
@@ -116,25 +142,38 @@ export function InstallGate({ children }: { children: React.ReactNode }) {
         )}
 
         {platform === "ios" && (
-          <div className="steps" aria-label="Étapes d’installation sur iPhone">
-            <div className="step"><span className="step-num">1</span><p>Appuyez sur Partager ↑</p></div>
-            <div className="step"><span className="step-num">2</span><p>Choisissez « Sur l’écran d’accueil »</p></div>
-            <div className="step"><span className="step-num">3</span><p>Appuyez sur Ajouter, puis ouvrez MaVoie depuis votre écran d’accueil</p></div>
-          </div>
+          <>
+            <div className="steps" aria-label="Étapes d’installation sur iPhone">
+              <Step index={1} icon={Share}>Appuyez sur Partager ↑</Step>
+              <Step index={2} icon={PlusSquare}>Choisissez « Sur l’écran d’accueil »</Step>
+              <Step index={3} icon={CheckCircle2}>Appuyez sur Ajouter, puis ouvrez MaVoie depuis votre écran d’accueil</Step>
+            </div>
+            <p className="small muted gate-hint">
+              <Smartphone size={16} strokeWidth={SW} aria-hidden="true" />
+              Une fois installée, ouvre MaVoie depuis l’icône sur ton écran d’accueil.
+            </p>
+          </>
         )}
 
         {platform === "desktop" && (
-          <div className="steps" aria-label="Étapes d’installation sur ordinateur">
-            <div className="step"><span className="step-num">1</span><p>Dans la barre d’adresse, clique sur l’icône d’installation, souvent un écran avec une flèche.</p></div>
-            <div className="step"><span className="step-num">2</span><p>Si tu ne la vois pas, ouvre le menu du navigateur et choisis « Installer MaVoie » ou « Installer l’application ».</p></div>
-            <div className="step"><span className="step-num">3</span><p>Confirme l’installation, puis ouvre MaVoie depuis l’icône installée.</p></div>
-          </div>
+          <>
+            <div className="steps" aria-label="Étapes d’installation sur ordinateur">
+              <Step index={1} icon={Download}>Dans la barre d’adresse, clique sur l’icône d’installation, souvent un écran avec une flèche.</Step>
+              <Step index={2} icon={MonitorDown}>Si tu ne la vois pas, ouvre le menu du navigateur et choisis « Installer MaVoie » ou « Installer l’application ».</Step>
+              <Step index={3} icon={CheckCircle2}>Confirme l’installation, puis ouvre MaVoie depuis l’icône installée.</Step>
+            </div>
+          </>
         )}
 
-        <p className="small muted" style={{ marginTop: 16 }}>
-          L’équipe projet peut ouvrir l’espace d’administration depuis un ordinateur.
-        </p>
-        <a className="btn-ghost" href="/admin">Espace équipe</a>
+        <div className="gate-team">
+          <p className="small muted">
+            L’équipe projet peut ouvrir l’espace d’administration depuis un ordinateur.
+          </p>
+          <a className="btn-ghost" href="/admin">
+            <Lock size={16} strokeWidth={SW} aria-hidden="true" />
+            Espace équipe
+          </a>
+        </div>
       </section>
     </div>
   );
