@@ -31,7 +31,6 @@ const secondary: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/parents", label: "Parents", icon: Users },
   { href: "/hors-ligne", label: "Hors-ligne", icon: HardDrive },
   { href: "/securite", label: "Sécurité", icon: ShieldCheck },
-  { href: "/admin", label: "Admin", icon: LayoutGrid },
 ];
 
 const tabs: { href: string; label: string; icon: LucideIcon }[] = [

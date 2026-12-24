@@ -719,3 +719,13 @@ svg.lucide { flex-shrink: 0; }
 .badge { white-space: nowrap; }
 
 .stack > *, .grid > *, .page > * { min-width: 0; }
+
+/* Bouton principal d'installation (toujours visible) */
+.gate-install { margin-top: 20px; gap: 8px; }
+.btn-install { width: 100%; min-height: 54px; font-size: 1.05rem; font-weight: 700; border-radius: 16px; white-space: nowrap; }
+.btn-install:active { transform: scale(0.985); }
+.gate-feedback { margin: 4px 0 0; color: var(--primary); }
+.gate-help { margin-top: 18px; padding: 14px; border: 1px solid #f3d0dc; border-radius: 16px; background: var(--rose-soft); }
+.gate-help h2 { margin: 0; font-size: 1.05rem; }
+.gate-help .steps { margin: 12px 0 0; }
+.gate-help .step { background: var(--surface); }

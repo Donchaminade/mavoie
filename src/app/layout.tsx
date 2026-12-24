@@ -45,6 +45,14 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr" className={`${sans.variable} ${serif.variable}`}>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__mavoieInstallPrompt=e;window.dispatchEvent(new Event('mavoie:installprompt'));});window.addEventListener('appinstalled',function(){window.__mavoieInstallPrompt=null;});})();",
+          }}
+        />
+      </head>
       <body>
         <ServiceWorkerRegister />
         <AppProvider>

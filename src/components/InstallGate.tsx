@@ -1,11 +1,10 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   Download,
-  Lock,
   MonitorDown,
   PlusSquare,
   Share,
@@ -19,18 +18,21 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
+declare global {
+  interface Window {
+    __mavoieInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
+}
+
 function isStandaloneMode(): boolean {
   const media = window.matchMedia("(display-mode: standalone)").matches;
   const iosStandalone = "standalone" in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
   return media || iosStandalone;
 }
 
-function isIosSafari(): boolean {
+function isIosDevice(): boolean {
   const ua = window.navigator.userAgent;
-  const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const webkit = /WebKit/.test(ua);
-  const criOS = /CriOS|FxiOS|EdgiOS/.test(ua);
-  return iOS && webkit && !criOS;
+  return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
 function Step({ index, icon: Icon, children }: { index: number; icon: LucideIcon; children: React.ReactNode }) {
@@ -52,6 +54,9 @@ export function InstallGate({ children }: { children: React.ReactNode }) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [ios, setIos] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const helpRef = useRef<HTMLDivElement | null>(null);
 
   const admin = pathname.startsWith("/admin");
 
@@ -60,18 +65,26 @@ export function InstallGate({ children }: { children: React.ReactNode }) {
     if (searchParams.get("standalone") === "1") sessionStorage.setItem("mavoie-standalone", "1");
     const standalone = isStandaloneMode() || preview;
     setUnlocked(standalone);
-    setIos(isIosSafari());
+    setIos(isIosDevice());
+    // Événement capturé très tôt par le script inline de layout.tsx
+    if (window.__mavoieInstallPrompt) setDeferred(window.__mavoieInstallPrompt);
     setReady(true);
 
     const onPrompt = (event: Event) => {
       event.preventDefault();
+      window.__mavoieInstallPrompt = event as BeforeInstallPromptEvent;
       setDeferred(event as BeforeInstallPromptEvent);
+    };
+    const onEarly = () => {
+      if (window.__mavoieInstallPrompt) setDeferred(window.__mavoieInstallPrompt);
     };
     const onInstalled = () => {
       setUnlocked(true);
       setDeferred(null);
+      window.__mavoieInstallPrompt = null;
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("mavoie:installprompt", onEarly);
     window.addEventListener("appinstalled", onInstalled);
     const media = window.matchMedia("(display-mode: standalone)");
     const onChange = () => {
@@ -80,16 +93,17 @@ export function InstallGate({ children }: { children: React.ReactNode }) {
     media.addEventListener("change", onChange);
     return () => {
       window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("mavoie:installprompt", onEarly);
       window.removeEventListener("appinstalled", onInstalled);
       media.removeEventListener("change", onChange);
     };
   }, [searchParams]);
 
-  const platform = useMemo(() => {
-    if (ios) return "ios";
-    if (deferred) return "prompt";
-    return "desktop";
-  }, [deferred, ios]);
+  useEffect(() => {
+    if (showHelp && helpRef.current) {
+      helpRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [showHelp]);
 
   if (admin) {
     return (
@@ -108,12 +122,28 @@ export function InstallGate({ children }: { children: React.ReactNode }) {
   if (unlocked) return <>{children}</>;
 
   async function installNow() {
-    if (!deferred) return;
-    setInstalling(true);
-    await deferred.prompt();
-    const choice = await deferred.userChoice;
-    setInstalling(false);
-    if (choice.outcome === "accepted") setUnlocked(true);
+    const promptEvent = deferred ?? window.__mavoieInstallPrompt ?? null;
+    setFeedback(null);
+    if (promptEvent) {
+      setInstalling(true);
+      try {
+        await promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice.outcome === "accepted") {
+          setUnlocked(true);
+        } else {
+          setFeedback("Installation annulée. Appuie à nouveau sur « Installer Maintenant » quand tu es prête.");
+        }
+      } catch {
+        setShowHelp(true);
+      } finally {
+        setInstalling(false);
+        setDeferred(null);
+        window.__mavoieInstallPrompt = null;
+      }
+      return;
+    }
+    setShowHelp(true);
   }
 
   return (
@@ -131,49 +161,38 @@ export function InstallGate({ children }: { children: React.ReactNode }) {
           MaVoie s’utilise comme une application installée. Cela permet de retrouver ton parcours, tes talents et tes fiches même avec peu de réseau.
         </p>
 
-        {platform === "prompt" && (
-          <div className="stack" style={{ marginTop: 20 }}>
-            <button className="btn" type="button" onClick={installNow} disabled={installing}>
-              <Download size={18} strokeWidth={SW} aria-hidden="true" />
-              Installer MaVoie maintenant
-            </button>
-            <p className="small muted">L’installation ouvre l’application depuis ton écran d’accueil.</p>
+        <div className="stack gate-install">
+          <button className="btn btn-install" type="button" onClick={installNow} disabled={installing}>
+            <Download size={20} strokeWidth={SW} aria-hidden="true" />
+            {installing ? "Installation…" : "Installer Maintenant"}
+          </button>
+          <p className="small muted">L’installation ajoute MaVoie à ton écran d’accueil.</p>
+          {feedback && (
+            <p className="small gate-feedback" role="status" aria-live="polite">{feedback}</p>
+          )}
+        </div>
+
+        {showHelp && ios && (
+          <div className="gate-help" ref={helpRef} aria-live="polite">
+            <h2>Sur iPhone</h2>
+            <div className="steps" aria-label="Étapes d’installation sur iPhone">
+              <Step index={1} icon={Share}>Appuie sur Partager ↑ en bas de Safari</Step>
+              <Step index={2} icon={PlusSquare}>Choisis « Sur l’écran d’accueil »</Step>
+              <Step index={3} icon={CheckCircle2}>Appuie sur Ajouter, puis ouvre MaVoie depuis ton écran d’accueil</Step>
+            </div>
           </div>
         )}
 
-        {platform === "ios" && (
-          <>
-            <div className="steps" aria-label="Étapes d’installation sur iPhone">
-              <Step index={1} icon={Share}>Appuyez sur Partager ↑</Step>
-              <Step index={2} icon={PlusSquare}>Choisissez « Sur l’écran d’accueil »</Step>
-              <Step index={3} icon={CheckCircle2}>Appuyez sur Ajouter, puis ouvrez MaVoie depuis votre écran d’accueil</Step>
+        {showHelp && !ios && (
+          <div className="gate-help" ref={helpRef} aria-live="polite">
+            <h2>Installer depuis ton navigateur</h2>
+            <div className="steps" aria-label="Étapes d’installation">
+              <Step index={1} icon={Download}>Dans la barre d’adresse, appuie sur l’icône d’installation, souvent un écran avec une flèche.</Step>
+              <Step index={2} icon={MonitorDown}>Si tu ne la vois pas, ouvre le menu du navigateur (⋮) et choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».</Step>
+              <Step index={3} icon={CheckCircle2}>Confirme, puis ouvre MaVoie depuis l’icône installée.</Step>
             </div>
-            <p className="small muted gate-hint">
-              <Smartphone size={16} strokeWidth={SW} aria-hidden="true" />
-              Une fois installée, ouvre MaVoie depuis l’icône sur ton écran d’accueil.
-            </p>
-          </>
+          </div>
         )}
-
-        {platform === "desktop" && (
-          <>
-            <div className="steps" aria-label="Étapes d’installation sur ordinateur">
-              <Step index={1} icon={Download}>Dans la barre d’adresse, clique sur l’icône d’installation, souvent un écran avec une flèche.</Step>
-              <Step index={2} icon={MonitorDown}>Si tu ne la vois pas, ouvre le menu du navigateur et choisis « Installer MaVoie » ou « Installer l’application ».</Step>
-              <Step index={3} icon={CheckCircle2}>Confirme l’installation, puis ouvre MaVoie depuis l’icône installée.</Step>
-            </div>
-          </>
-        )}
-
-        <div className="gate-team">
-          <p className="small muted">
-            L’équipe projet peut ouvrir l’espace d’administration depuis un ordinateur.
-          </p>
-          <a className="btn-ghost" href="/admin">
-            <Lock size={16} strokeWidth={SW} aria-hidden="true" />
-            Espace équipe
-          </a>
-        </div>
       </section>
     </div>
   );
