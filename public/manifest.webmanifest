@@ -1,0 +1,32 @@
+{
+  "name": "MaVoie",
+  "short_name": "MaVoie",
+  "description": "Orientation scolaire et professionnelle pour les jeunes filles : découvrir ses talents, ses dons cachés et les métiers qui leur correspondent.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FAF9F7",
+  "theme_color": "#9D174D",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
